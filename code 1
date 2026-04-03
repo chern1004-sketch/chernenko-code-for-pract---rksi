@@ -1,0 +1,140 @@
+CREATE TYPE "Role" AS ENUM ('USER', 'ADMIN');
+CREATE TYPE "OrderStatus" AS ENUM ('PENDING', 'COMPLETED', 'CANCELLED');
+CREATE TYPE "PaymentType" AS ENUM ('CARD', 'PAYPAL', 'BANK', 'CASH_ON_DELIVERY');
+
+CREATE TABLE "User" (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role "Role" NOT NULL DEFAULT 'USER',
+    phone VARCHAR(30),
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "Category" (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "Product" (
+    id VARCHAR(255) PRIMARY KEY,
+    "categoryId" INTEGER NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    price NUMERIC(10,2) NOT NULL CHECK (price >= 0),
+    "imageUrl" VARCHAR(500) NOT NULL,
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    "isNew" BOOLEAN NOT NULL DEFAULT FALSE,
+    "isHot" BOOLEAN NOT NULL DEFAULT FALSE,
+    status VARCHAR(50) NOT NULL DEFAULT 'active',
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_product_category FOREIGN KEY ("categoryId") REFERENCES "Category"(id)
+);
+
+CREATE TABLE "Review" (
+    id VARCHAR(255) PRIMARY KEY,
+    "productId" VARCHAR(255),
+    "reviewerName" VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    profession VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    "isPublished" BOOLEAN NOT NULL DEFAULT FALSE,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "userId" INTEGER,
+    CONSTRAINT fk_review_product FOREIGN KEY ("productId") REFERENCES "Product"(id),
+    CONSTRAINT fk_review_user FOREIGN KEY ("userId") REFERENCES "User"(id)
+);
+
+CREATE TABLE "Cart" (
+    id VARCHAR(255) PRIMARY KEY,
+    "userId" INTEGER NOT NULL,
+    "productId" VARCHAR(255) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    "addedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_cart_user_product UNIQUE ("userId", "productId"),
+    CONSTRAINT fk_cart_user FOREIGN KEY ("userId") REFERENCES "User"(id),
+    CONSTRAINT fk_cart_product FOREIGN KEY ("productId") REFERENCES "Product"(id)
+);
+CREATE TABLE "Address" (
+    id SERIAL PRIMARY KEY,
+    "userId" INTEGER NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    street VARCHAR(255) NOT NULL,
+    city VARCHAR(255) NOT NULL,
+    "postalCode" VARCHAR(20) NOT NULL,
+    country VARCHAR(100) NOT NULL DEFAULT 'Россия',
+    "isDefault" BOOLEAN NOT NULL DEFAULT FALSE,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_address_user FOREIGN KEY ("userId") REFERENCES "User"(id)
+);
+
+CREATE TABLE "PaymentMethod" (
+    id SERIAL PRIMARY KEY,
+    "userId" INTEGER NOT NULL,
+    type "PaymentType" NOT NULL,
+    "cardNumber" VARCHAR(20),
+    "cardHolder" VARCHAR(255),
+    "expiryDate" VARCHAR(5),
+    email VARCHAR(255),
+    "bankName" VARCHAR(255),
+    "accountNumber" VARCHAR(50),
+    "isDefault" BOOLEAN NOT NULL DEFAULT FALSE,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_payment_user FOREIGN KEY ("userId") REFERENCES "User"(id)
+);
+
+CREATE TABLE "Order" (
+    id VARCHAR(255) PRIMARY KEY,
+    "userId" INTEGER NOT NULL,
+    "deliveryAddressId" INTEGER,
+    "paymentMethodId" INTEGER,
+    "totalPrice" NUMERIC(10,2) NOT NULL CHECK ("totalPrice" >= 0),
+    status "OrderStatus" NOT NULL DEFAULT 'PENDING',
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_order_user FOREIGN KEY ("userId") REFERENCES "User"(id),
+    CONSTRAINT fk_order_address FOREIGN KEY ("deliveryAddressId") REFERENCES "Address"(id),
+    CONSTRAINT fk_order_payment FOREIGN KEY ("paymentMethodId") REFERENCES "PaymentMethod"(id)
+);
+
+CREATE TABLE "OrderItem" (
+    id VARCHAR(255) PRIMARY KEY,
+    "orderId" VARCHAR(255) NOT NULL,
+    "productId" VARCHAR(255) NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    "priceAtPurchase" NUMERIC(10,2) NOT NULL CHECK ("priceAtPurchase" >= 0),
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_order_item_order FOREIGN KEY ("orderId") REFERENCES "Order"(id),
+    CONSTRAINT fk_order_item_product FOREIGN KEY ("productId") REFERENCES "Product"(id)
+);
+
+CREATE TABLE "ContactMessage" (
+    id VARCHAR(255) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    "isRead" BOOLEAN NOT NULL DEFAULT FALSE,
+    "adminReply" TEXT,
+    "repliedAt" TIMESTAMP,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "GuestCartItem" (
+    id VARCHAR(255) PRIMARY KEY,
+    "guestId" VARCHAR(255) NOT NULL,
+    "productId" VARCHAR(255) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    "addedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_guest_cart UNIQUE ("guestId", "productId"),
+    CONSTRAINT fk_guest_cart_product FOREIGN KEY ("productId") REFERENCES "Product"(id)
+
